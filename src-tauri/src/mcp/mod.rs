@@ -9,7 +9,7 @@ use tokio::sync::{oneshot, Mutex};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpServerConfig {
-    #[serde(rename = "type", default = "stdio")]
+    #[serde(rename = "type", default = "default_transport")]
     pub transport: String,
     pub command: String,
     #[serde(default)]
@@ -22,6 +22,7 @@ pub struct McpServerConfig {
 
 fn default_true() -> bool { true }
 fn default_timeout() -> u64 { 240000 }
+fn default_transport() -> String { "stdio".to_string() }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpConfigFile {
