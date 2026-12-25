@@ -160,13 +160,69 @@
   function buildPanel() {
     const p = document.createElement('div');
     p.id = 'ds-agent-panel-v2';
-    p.style.cssText = 'position:fixed;top:10%;right:20px;z-index:2147483647;background:#1e1e2e;color:#fff;border-radius:8px;font-size:12px;width:340px;height:540px;border:2px solid #89b4fa;box-shadow:0 4px 15px rgba(0,0,0,.8);display:flex;flex-direction:column;';
+    const saved = (function(){ try { return JSON.parse(localStorage.getItem('ds-agent-panel-v2-rect') || 'null'); } catch(e){ return null; } })();
+    const rect = saved || { left: Math.max(20, window.innerWidth - 360), top: Math.max(60, Math.round(window.innerHeight * 0.1)), width: 340, height: 540 };
+    const MIN_W = 300, MIN_H = 360;
+    p.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;z-index:2147483647;background:#1e1e2e;color:#fff;border-radius:8px;font-size:12px;width:' + rect.width + 'px;height:' + rect.height + 'px;border:2px solid #89b4fa;box-shadow:0 4px 15px rgba(0,0,0,.8);display:flex;flex-direction:column;min-width:' + MIN_W + 'px;min-height:' + MIN_H + 'px;';
     p.innerHTML = [
-      '<div style="padding:10px;background:#313244;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center"><b style="color:#89b4fa;font-family:monospace">Agent v2 (Rust)</b><span id="s" style="color:#f38ba8;font-size:10px;font-family:monospace">Checking...</span></div>',
+      '<div id="ds-header" style="padding:10px;background:#313244;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0"><b style="color:#89b4fa;font-family:monospace">Agent v2 (Rust)</b><span id="s" style="color:#f38ba8;font-size:10px;font-family:monospace">Checking...</span></div>',
       '<div id="log-area" style="flex:1;overflow-y:auto;background:#11111b;padding:8px;font-family:monospace;font-size:11px;border-bottom:1px solid #313244;word-break:break-all;color:#cdd6f4"><div style="color:#a6e3a1">[SYS] loaded.</div></div>',
-      '<div style="padding:8px;font-family:monospace;display:flex;flex-direction:column;gap:6px"><div id="m" style="color:#a6e3a1;font-weight:bold">Ready</div><div style="display:flex;gap:4px"><button id="setup" style="flex:1;padding:6px;background:#89b4fa;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Prompt</button><button id="tools" style="flex:1;padding:6px;background:#a6e3a1;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">MCP</button><button id="reload" style="flex:1;padding:6px;background:#cba6f7;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Reload</button></div><div style="display:flex;gap:4px"><button id="pause" style="flex:1;padding:6px;background:#a6e3a1;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Pause: OFF</button><button id="stop" style="flex:1;padding:6px;background:#f9e2af;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Stop</button></div><div id="stats" style="color:#6c7086;font-size:10px">Steps: 0 | Time: 0s</div></div>'
+      '<div style="padding:8px;font-family:monospace;display:flex;flex-direction:column;gap:6px;flex-shrink:0"><div id="m" style="color:#a6e3a1;font-weight:bold">Ready</div><div style="display:flex;gap:4px"><button id="setup" style="flex:1;padding:6px;background:#89b4fa;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Prompt</button><button id="tools" style="flex:1;padding:6px;background:#a6e3a1;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">MCP</button><button id="reload" style="flex:1;padding:6px;background:#cba6f7;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Reload</button></div><div style="display:flex;gap:4px"><button id="pause" style="flex:1;padding:6px;background:#a6e3a1;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Pause: OFF</button><button id="stop" style="flex:1;padding:6px;background:#f9e2af;color:#1e1e2e;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px">Stop</button></div><div id="stats" style="color:#6c7086;font-size:10px">Steps: 0 | Time: 0s</div></div>',
+      '<div id="ds-resize" style="position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#89b4fa 50%);border-radius:0 0 6px 0"></div>'
     ].join('');
     document.body.appendChild(p);
+
+    function saveRect() {
+      const r = p.getBoundingClientRect();
+      try { localStorage.setItem('ds-agent-panel-v2-rect', JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) })); } catch(e){}
+    }
+
+    const header = p.querySelector('#ds-header');
+    let dragging = false, dragOffX = 0, dragOffY = 0;
+    header.addEventListener('mousedown', function(e){
+      if (e.target.closest('button')) return;
+      dragging = true;
+      const r = p.getBoundingClientRect();
+      dragOffX = e.clientX - r.left;
+      dragOffY = e.clientY - r.top;
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', function(e){
+      if (!dragging) return;
+      let left = e.clientX - dragOffX;
+      let top = e.clientY - dragOffY;
+      left = Math.max(0, Math.min(left, window.innerWidth - p.offsetWidth));
+      top = Math.max(0, Math.min(top, window.innerHeight - 40));
+      p.style.left = left + 'px';
+      p.style.top = top + 'px';
+    });
+    document.addEventListener('mouseup', function(){ if (dragging) { dragging = false; saveRect(); } });
+
+    const resizer = p.querySelector('#ds-resize');
+    let resizing = false, startX = 0, startY = 0, startW = 0, startH = 0;
+    resizer.addEventListener('mousedown', function(e){
+      resizing = true;
+      startX = e.clientX; startY = e.clientY;
+      startW = p.offsetWidth; startH = p.offsetHeight;
+      e.preventDefault(); e.stopPropagation();
+    });
+    document.addEventListener('mousemove', function(e){
+      if (!resizing) return;
+      let w = startW + (e.clientX - startX);
+      let h = startH + (e.clientY - startY);
+      w = Math.max(MIN_W, Math.min(w, window.innerWidth - p.offsetLeft));
+      h = Math.max(MIN_H, Math.min(h, window.innerHeight - p.offsetTop));
+      p.style.width = w + 'px';
+      p.style.height = h + 'px';
+    });
+    document.addEventListener('mouseup', function(){ if (resizing) { resizing = false; saveRect(); } });
+
+    window.addEventListener('resize', function(){
+      const r = p.getBoundingClientRect();
+      if (r.left + r.width > window.innerWidth) p.style.left = Math.max(0, window.innerWidth - r.width) + 'px';
+      if (r.top + r.height > window.innerHeight) p.style.top = Math.max(0, window.innerHeight - 60) + 'px';
+    });
+
     return p;
   }
 
