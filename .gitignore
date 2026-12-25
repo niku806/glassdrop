@@ -1,0 +1,31 @@
+# Rust build artifacts
+src-tauri/target/
+
+# Node
+node_modules/
+
+# Legacy folders (Option A: not committed)
+backend-v2/*
+extension-v2/
+Downloads/
+nectarlink-src/
+nectarlink-main.zip
+
+# Allow MCP config reference
+!backend-v2/mcp-config.json
+
+# Legacy junk files
+*.log
+server_out.txt
+out2.html
+cookies*.txt
+*.zip
+0
+{isExec
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Cargo
+**/*.rs.bk

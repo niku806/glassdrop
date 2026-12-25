@@ -1,0 +1,175 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>DeepSeek Agent v2</title>
+<style>
+  body { margin: 0; background: #11111b; color: #cdd6f4; font-family: ui-monospace, monospace; font-size: 12px; }
+  header { background: #313244; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; }
+  header b { color: #89b4fa; }
+  #status { font-size: 10px; color: #f38ba8; }
+  #log { height: 380px; overflow-y: auto; padding: 8px; border-bottom: 1px solid #313244; }
+  #log div { margin-bottom: 3px; word-break: break-all; }
+  .controls { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  button { padding: 6px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; }
+  .row { display: flex; gap: 4px; }
+  .row button { flex: 1; }
+  #btn-prompt { background: #89b4fa; color: #1e1e2e; }
+  #btn-mcp { background: #a6e3a1; color: #1e1e2e; }
+  #btn-reload { background: #cba6f7; color: #1e1e2e; }
+  #btn-force { background: #f38ba8; color: #fff; }
+  #btn-stop { background: #f9e2af; color: #1e1e2e; }
+  #btn-pause { background: #a6e3a1; color: #1e1e2e; }
+  #msg { color: #a6e3a1; font-weight: bold; }
+  #stats { color: #6c7086; font-size: 10px; }
+  textarea { width: 100%; box-sizing: border-box; background: #11111b; color: #cdd6f4; border: 1px solid #313244; border-radius: 4px; padding: 6px; font-family: monospace; font-size: 11px; resize: vertical; min-height: 70px; }
+</style>
+</head>
+<body>
+  <header>
+    <b>Agent v2 (Rust)</b>
+    <span id="status">Checking...</span>
+  </header>
+  <div id="log"></div>
+  <div class="controls">
+    <div id="msg">Ready</div>
+    <textarea id="paste" placeholder="Paste DeepSeek reply containing a tool_call JSON, then click Parse &amp; Run"></textarea>
+    <div class="row">
+      <button id="btn-parse">Parse &amp; Run</button>
+      <button id="btn-mcp">MCP Tools</button>
+      <button id="btn-reload">Reload MCP</button>
+    </div>
+    <div class="row">
+      <button id="btn-pause">Pause: OFF</button>
+      <button id="btn-stop">Stop</button>
+    </div>
+    <div id="stats">Tool calls: 0</div>
+  </div>
+
+<script>
+const { invoke } = window.__TAURI__.core;
+const logEl = document.getElementById('log');
+const statusEl = document.getElementById('status');
+const msgEl = document.getElementById('msg');
+const statsEl = document.getElementById('stats');
+const pasteEl = document.getElementById('paste');
+
+const MAX_LOGS = 500;
+let paused = false;
+let stopped = false;
+let toolCalls = 0;
+
+function log(t, color = '#a6e3a1') {
+  const el = document.createElement('div');
+  el.style.color = color;
+  el.textContent = '[' + new Date().toLocaleTimeString() + '] ' + t;
+  logEl.appendChild(el);
+  while (logEl.children.length > MAX_LOGS) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function setMsg(t, color = '#a6e3a1') {
+  msgEl.textContent = t;
+  msgEl.style.color = color;
+}
+
+function updateStats() {
+  statsEl.textContent = 'Tool calls: ' + toolCalls;
+}
+
+async function health() {
+  try {
+    const h = await invoke('health');
+    statusEl.textContent = 'ON';
+    statusEl.style.color = '#a6e3a1';
+  } catch (e) {
+    statusEl.textContent = 'OFF';
+    statusEl.style.color = '#f38ba8';
+  }
+}
+
+async function runToolCall(tc) {
+  if (stopped) { log('Stopped. Skipping ' + tc.name, '#f9e2af'); return; }
+  if (paused) { log('Paused. Waiting...', '#f9e2af'); return; }
+  toolCalls++;
+  updateStats();
+  setMsg('Running ' + tc.name + '...', '#f9e2af');
+  log('Executing: ' + tc.name, '#f9e2af');
+  try {
+    let r;
+    if (tc.mcp) {
+      r = await invoke('run_mcp_tool', { tool: tc.name, args: tc.args, server: tc.server || null });
+    } else {
+      r = await invoke('run_core_tool', { tool: tc.name, args: tc.args });
+    }
+    const out = r.stdout || '';
+    const isErr = r.exitCode !== 0;
+    log(isErr ? ('FAILED: ' + (r.stderr || out)) : 'Success.', isErr ? '#f38ba8' : '#a6e3a1');
+    log('Result:\n' + out, '#cdd6f4');
+    setMsg('Ready', '#a6e3a1');
+  } catch (e) {
+    log('Error: ' + e, '#f38ba8');
+    setMsg('Error', '#f38ba8');
+  }
+}
+
+document.getElementById('btn-parse').onclick = async () => {
+  const text = pasteEl.value;
+  if (!text.trim()) { log('Nothing to parse.', '#f38ba8'); return; }
+  setMsg('Parsing...', '#89b4fa');
+  try {
+    const tc = await invoke('parse_tool_call_text', { text });
+    if (tc && tc.found === false) { log('No tool_call found.', '#f38ba8'); setMsg('No tool_call', '#f38ba8'); return; }
+    if (!tc || !tc.name) { log('No tool_call found.', '#f38ba8'); setMsg('No tool_call', '#f38ba8'); return; }
+    log('Detected: ' + tc.name, '#89b4fa');
+    stopped = false;
+    await runToolCall(tc);
+  } catch (e) {
+    log('Parse error: ' + e, '#f38ba8');
+  }
+};
+
+document.getElementById('btn-mcp').onclick = async () => {
+  try {
+    const r = await invoke('mcp_tool_list');
+    log('Total MCP tools: ' + (r.tools || []).length, '#a6e3a1');
+    const by = {};
+    (r.tools || []).forEach(t => { (by[t._server] = by[t._server] || []).push(t.name); });
+    Object.keys(by).forEach(s => log('  ' + s + ': ' + by[s].length, '#f9e2af'));
+  } catch (e) {
+    log('MCP list error: ' + e, '#f38ba8');
+  }
+};
+
+document.getElementById('btn-reload').onclick = async () => {
+  try {
+    log('Reloading MCP...', '#cba6f7');
+    const r = await invoke('mcp_reload', { configPath: 'backend-v2/mcp-config.json' });
+    log('Reloaded: ' + (r.tools || []).length + ' tools', '#a6e3a1');
+    const ss = r.servers || {};
+    Object.keys(ss).forEach(k => log('  ' + k + ': ' + ss[k], ss[k] === 'connected' ? '#a6e3a1' : '#f38ba8'));
+  } catch (e) {
+    log('Reload error: ' + e, '#f38ba8');
+  }
+};
+
+document.getElementById('btn-pause').onclick = async () => {
+  paused = !paused;
+  const btn = document.getElementById('btn-pause');
+  btn.textContent = 'Pause: ' + (paused ? 'ON' : 'OFF');
+  try { await invoke('pause_agent', { paused }); } catch (e) {}
+  log('Pause: ' + (paused ? 'ON' : 'OFF'), '#89b4fa');
+};
+
+document.getElementById('btn-stop').onclick = () => {
+  stopped = true;
+  setMsg('Stopped', '#f38ba8');
+  log('STOPPED by user.', '#f38ba8');
+};
+
+health();
+setInterval(health, 5000);
+log('Rust agent panel loaded.', '#a6e3a1');
+</script>
+</body>
+</html>

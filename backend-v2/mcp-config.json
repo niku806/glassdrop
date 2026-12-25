@@ -1,0 +1,111 @@
+{
+  "timeout_ms": 240000,
+  "servers": {
+    "freeweb": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "freeweb-mcp@latest"
+      ],
+      "enabled": true
+    },
+    "onesearch": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "one-search-mcp"
+      ],
+      "enabled": false,
+      "note": "upstream bug: turndown-plugin-gfm missing; disabled"
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
+      "enabled": true
+    },
+    "figma": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@alvinindra/figma-mcp-rust@latest"
+      ],
+      "enabled": true
+    },
+    "memory": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ],
+      "enabled": true
+    },
+    "thinking": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ],
+      "enabled": true
+    },
+    "fetch": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-fetch"
+      ],
+      "enabled": false,
+      "note": "connection closed; freeweb already handles URL fetch"
+    },
+    "googletrends": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "google-trends-mcp"
+      ],
+      "enabled": true,
+      "note": "free, no API key - interest_over_time, compare_terms, related_queries, trending_now, interest_by_region"
+    },
+    "better-icons": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "better-icons"
+      ],
+      "enabled": true,
+      "note": "search and retrieve icons for UI"
+    },
+    "seo-audit": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "C:\\Users\\OM SHARMA\\scraping-projects\\animeverse\\seo-mcp-tools\\server.js"
+      ],
+      "enabled": true,
+      "note": "custom claude-seo based audit tool"
+    },
+    "trendzeist": {
+      "type": "stdio",
+      "command": "C:\\Users\\OM SHARMA\\.local\\bin\\uvx.exe",
+      "args": [
+        "trendzeist-mcp"
+      ],
+      "env": {
+        "PATH": "C:\\Users\\OM SHARMA\\.local\\bin;%PATH%"
+      },
+      "enabled": true,
+      "note": "free, no API key - discover_topics, mine_questions, interest_over_time, related_queries, compare_keywords, trending_now"
+    }
+  }
+}
