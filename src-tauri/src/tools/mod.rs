@@ -278,9 +278,7 @@ fn find_duplicates(args: &Value, wd: &str) -> Value {
     for entry in walkdir::WalkDir::new(&abs).max_depth(10).into_iter().filter_entry(|e| !matches!(e.file_name().to_str(), Some("node_modules") | Some(".git"))).flatten() {
         let p = entry.path();
         if p.is_file() { if let Ok(buf) = std::fs::read(p) {
-            use md5::Digest;
-            let mut h = md5::Md5::new(); h.update(&buf);
-            let digest = format!("{:x}", h.finalize());
+            let digest = format!("{:x}", md5::compute(&buf));
             hashes.entry(digest).or_default().push(p.strip_prefix(&abs).unwrap_or(p).to_string_lossy().to_string());
         } }
     }
@@ -351,7 +349,7 @@ fn hash_file(args: &Value, wd: &str) -> Value {
     match std::fs::read(&abs) {
         Ok(buf) => {
             let hex = match algo {
-                "md5" => { let mut h = md5::Md5::new(); h.update(&buf); format!("{:x}", h.finalize()) }
+                "md5" => { format!("{:x}", md5::compute(&buf)) }
                 "sha1" => { use sha1::Sha1; let mut h = Sha1::new(); h.update(&buf); format!("{:x}", h.finalize()) }
                 _ => { let mut h = sha2::Sha256::new(); h.update(&buf); format!("{:x}", h.finalize()) }
             };

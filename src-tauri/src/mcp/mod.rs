@@ -16,13 +16,16 @@ pub struct McpServerConfig {
     pub args: Vec<String>,
     #[serde(default)]
     pub env: HashMap<String, String>,
-    #[serde(default = "true")]
+    #[serde(default = "default_true")]
     pub enabled: bool,
 }
 
+fn default_true() -> bool { true }
+fn default_timeout() -> u64 { 240000 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpConfigFile {
-    #[serde(default = "240000")]
+    #[serde(default = "default_timeout")]
     pub timeout_ms: u64,
     pub servers: HashMap<String, McpServerConfig>,
 }
